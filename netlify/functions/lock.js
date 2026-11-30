@@ -36,14 +36,15 @@ export async function handler(event){
     if (!meta) return resp(404, "Not found");
 
     if(meta.context?.custom?.quote_type==='estimate') return resp(409,'事前報價須透過接受報價流程確認');
-    // 更新 context
+    // 更新 context：保留明確接受時間，讓 888 能在重新整理狀態時辨識客戶何時同意。
+    const acceptedAt = new Date().toISOString();
     const url = `https://api.cloudinary.com/v1_1/${cloud}/resources/${rtype}/${dtype}/${encodeURIComponent(publicId)}`;
     const form = new URLSearchParams();
-    form.append("context", "locked=1");
+    form.append("context", `locked=1|status=confirmed|accepted_at=${acceptedAt}`);
     const r = await fetch(url, { method:"POST", headers:{ Authorization: auth, "Content-Type":"application/x-www-form-urlencoded" }, body: form });
     if (!r.ok) return resp(r.status, await r.text());
 
-    return json(200, { ok:true, public_id: publicId, resource_type: rtype, type: dtype });
+    return json(200, { ok:true, public_id: publicId, resource_type: rtype, type: dtype, accepted_at: acceptedAt });
 
   }catch(e){
     return json(500, { error: String(e?.message || e) });

@@ -127,7 +127,7 @@ function applyQuoteMode(type, readonly=false, data={}){
   toggle(qs('#quoteTypeTitle'),est);
   toggle(qs('#estimateExpiryBox'),est);
   if(est&&!qs('#estimateExpiry').value&&!readonly) qs('#estimateExpiry').value=defaultExpiry();
-  const corporate=est||!!quoteSource||(readonly&&companyKeys.some(k=>qs('#'+k).value));
+  const corporate=est||!!quoteSource||!!window.__nu888DraftContext||(readonly&&companyKeys.some(k=>qs('#'+k).value));
   toggle(qs('#companyFields'),corporate);
   if(readonly){ companyKeys.forEach(k=>toggle(qs('#'+k).parentElement,!!qs('#'+k).value)); }
   else companyKeys.forEach(k=>toggle(qs('#'+k).parentElement,true));
@@ -1052,17 +1052,27 @@ function updateRowCategoryTag(tr){
 }
 
 
+function normalizeQuoteServiceName(service, option=''){
+  const name=String(service||'').trim();
+  const specification=String(option||'');
+  if(name==='冷氣清洗') return specification.includes('吊隱')?'吊隱式冷氣':'分離式冷氣室內機';
+  if(name==='洗衣機清洗') return '直立式洗衣機';
+  return ({'水塔清洗':'水塔','防霉處理':'防霉噴劑',
+           '一體式水盤機型':'一體式水盤','超長費用':'分離式室內機長度 > 182cm'})[name]||name;
+}
+
 function estimateGiftOriginalPrice(service, option, qty){
-  qty = Math.max(1, Number(qty||1));
-  if (service === "冷氣清洗" && String(option).includes("分離式")) return (qty >= 3) ? 1500 : 1800;
-  if (service === "冷氣清洗" && String(option).includes("吊隱式")) return 2800;
-  if (service === "洗衣機清洗" && String(option).includes("直立式")) return 2000;
-  if (service === "防霉處理") return (qty >= 5) ? 250 : 300;
-  if (service === "臭氧殺菌") return (qty >= 5) ? 150 : 200;
-  if (service === "變形金剛機型") return 500;
-  if (service === "一體式水盤機型") return 500;
-  if (service === "超長費用") return 300;
-  if (service === "水塔清洗") return 1000;
+  qty=Math.max(1, Number(qty||1));
+  const name=normalizeQuoteServiceName(service,option);
+  if(name==='分離式冷氣室內機') return qty>=3?1500:1800;
+  if(name==='吊隱式冷氣') return 2800;
+  if(name==='直立式洗衣機') return 2000;
+  if(name==='防霉噴劑') return qty>=5?250:300;
+  if(name==='臭氧殺菌') return qty>=5?150:200;
+  if(name==='變形金剛機型') return 500;
+  if(name==='一體式水盤') return 500;
+  if(name==='分離式室內機長度 > 182cm') return 300;
+  if(name==='水塔') return 1000;
   return 0;
 }
 
@@ -1098,7 +1108,7 @@ function updateTotals(){
   // 先掃描是否有指定項目以決定優惠
   qsa("#quoteTable tbody tr").forEach(tr=>{
     const s = tr.querySelector(".service")?.value || "";
-    if (s === "冷氣清洗") hasAC = true;
+    if (normalizeQuoteServiceName(s) === "分離式冷氣室內機" || normalizeQuoteServiceName(s) === "吊隱式冷氣") hasAC = true;
     if (s === "自來水管清洗") hasPipe = true;
   });
 
@@ -1106,6 +1116,7 @@ function updateTotals(){
   qsa("#quoteTable tbody tr").forEach(tr=>{
     const service = tr.querySelector(".service")?.value || "";
     const option  = tr.querySelector(".option")?.value  || "";
+    const normalizedService = normalizeQuoteServiceName(service, option);
     const qtyEl   = tr.querySelector(".qty");
     const priceEl = tr.querySelector(".price");
     const noteEl  = tr.querySelector(".discount-note");
@@ -1123,26 +1134,25 @@ function updateTotals(){
     const overridden = priceEl?.dataset.override === "true";
 
     if (!overridden){
-      if (service === "冷氣清洗" && option.includes("分離式")){
-        price = (qty >= 3) ? 1500 : 1800;
-        if (qty >= 3 && noteEl) noteEl.textContent = "已套用三台以上優惠價";
-      } else if (service === "冷氣清洗" && option.includes("吊隱式")){
-        price = 2800;
-      } else if (service === "洗衣機清洗" && option.includes("直立式")){
-        price = hasAC ? 1800 : 2000;
-        if (hasAC && noteEl) noteEl.textContent = "已套用冷氣清洗優惠價";
-      } else if (service === "防霉處理"){
-        price = (qty >= 5) ? 250 : 300;
-        if (qty >= 5 && noteEl) noteEl.textContent = "已套用五台以上優惠價";
-      } else if (service === "臭氧殺菌"){
-        price = (qty >= 5) ? 150 : 200;
-        if (qty >= 5 && noteEl) noteEl.textContent = "已套用五台以上優惠價";
-      } else if (service === "變形金剛機型"){ price = 500; }
-      else if (service === "一體式水盤機型"){ price = 500; }
-      else if (service === "超長費用"){ price = 300; }
-      else if (service === "水塔清洗"){
-        price = hasPipe ? 800 : 1000;
-        if (hasPipe && noteEl) noteEl.textContent = "已套用自來水管清洗優惠價";
+      if (normalizedService === '分離式冷氣室內機'){
+        price=(qty>=3)?1500:1800;
+        if(qty>=3&&noteEl) noteEl.textContent='已套用三台以上優惠價';
+      } else if (normalizedService === '吊隱式冷氣') price=2800;
+      else if (normalizedService === '直立式洗衣機'){
+        price=hasAC?1800:2000;
+        if(hasAC&&noteEl) noteEl.textContent='已套用冷氣清洗優惠價';
+      } else if (normalizedService === '防霉噴劑'){
+        price=qty>=5?250:300;
+        if(qty>=5&&noteEl) noteEl.textContent='已套用五台以上優惠價';
+      } else if (normalizedService === '臭氧殺菌'){
+        price=qty>=5?150:200;
+        if(qty>=5&&noteEl) noteEl.textContent='已套用五台以上優惠價';
+      } else if (normalizedService === '變形金剛機型') price=500;
+      else if (normalizedService === '一體式水盤') price=500;
+      else if (normalizedService === '分離式室內機長度 > 182cm') price=300;
+      else if (normalizedService === '水塔'){
+        price=hasPipe?800:1000;
+        if(hasPipe&&noteEl) noteEl.textContent='已套用自來水管清洗優惠價';
       }
       priceEl.value = price;
     }
@@ -1201,7 +1211,8 @@ function updateTotals(){
   window.__giftValueTotal = giftValue;
   // 未稅總計
   // Dynamic totals rendering (no static #total/#totalWithTax banners)
-  const totalWithTax = Math.round(total * 1.05);
+  const taxRatePercent = Math.max(0, Math.min(100, Number(window.__quoteTaxRate ?? 5)));
+  const totalWithTax = Math.round(total * (1 + taxRatePercent / 100));
   const showTax = qs("#toggleTax")?.checked === true;
   (function(){
     const container = qs("#totalContainer");
@@ -1209,7 +1220,7 @@ function updateTotals(){
       const giftValue = window.__giftValueTotal || 0;
       const giftHtml = renderGiftTotalHint(giftValue);
       container.innerHTML = showTax
-        ? `<h5 class="mt-2 total-banner text-success">含稅 (5%)：<span id="totalWithTax">${totalWithTax}</span> 元</h5>${giftHtml}`
+        ? `<h5 class="mt-2 total-banner text-success">含稅 (${taxRatePercent}%)：<span id="totalWithTax">${totalWithTax}</span> 元</h5>${giftHtml}`
         : `<h5 class="mt-3 total-banner">合計：<span id="total">${total}</span> 元</h5>${giftHtml}`;
     }
   })();
@@ -1318,25 +1329,25 @@ qs("#addRow")?.addEventListener("click", ()=>{
         <td>
       <select class="form-select service">
         <option value="">請選擇服務項目</option>
-        <optgroup label="空調清洗">
-          <option value="冷氣清洗">冷氣清洗</option>
-        </optgroup>
-        <optgroup label="家電清洗">
-          <option value="洗衣機清洗">洗衣機清洗</option>
+        <optgroup label="冷氣清洗">
+          <option value="分離式冷氣室內機">分離式冷氣室內機</option>
+          <option value="吊隱式冷氣">吊隱式冷氣</option>
         </optgroup>
         <optgroup label="其他清洗">
+          <option value="直立式洗衣機">直立式洗衣機</option>
           <option value="自來水管清洗">自來水管清洗</option>
-          <option value="水塔清洗">水塔清洗</option>
+          <option value="水塔">水塔</option>
         </optgroup>
         <optgroup label="加值服務">
-          <option value="防霉處理">防霉處理</option>
+          <option value="防霉噴劑">防霉噴劑</option>
           <option value="臭氧殺菌">臭氧殺菌</option>
         </optgroup>
-        <optgroup label="加價項目">
-    <option value="__custom_surcharge__">＋新增加價項目…</option>
+        <optgroup label="特殊機型與加價">
+          <option value="__custom_surcharge__">＋新增加價項目…</option>
           <option value="變形金剛機型">變形金剛機型</option>
-          <option value="一體式水盤機型">一體式水盤機型</option>
-          <option value="超長費用">超長費用</option>
+          <option value="一體式水盤">一體式水盤</option>
+          <option value="分離式室內機長度 &gt; 182cm">分離式室內機長度 &gt; 182cm</option>
+          <option value="室外機清洗">室外機清洗</option>
         </optgroup>
       </select>
     </td>
@@ -1689,6 +1700,12 @@ async function handleShareClick(){
   if (clickedBtn) { clickedBtn.disabled = true; clickedBtn.textContent = '產生中…'; }
   try{
     let payload = collectShareData(); if (typeof window.__augmentPayloadWithPromo === 'function') payload = window.__augmentPayloadWithPromo(payload);
+    if (window.__nu888DraftContext) {
+      // 只在管理者確認按下「產生連結」時，才把來源與 nonce 隨正式報價一起存入 Cloudinary。
+      payload.order888OrderId = window.__nu888DraftContext.orderId;
+      payload.order888DraftNonce = window.__nu888DraftContext.nonce;
+      payload.order888QuoteVersion = window.__nu888DraftContext.quoteVersion;
+    }
     if (!validateEstimate(payload)) return;
     // timeout 15s with AbortController
     const ac = new AbortController();
@@ -1722,6 +1739,9 @@ async function handleShareClick(){
       }catch(_){ alert("複製失敗，請手動選取複製"); }
     });
     try{ injectLineMessageTools(hrefWithTax); }catch(e){ console.warn('LINE 訊息工具產生失敗', e); }
+    if (window.__nu888DraftContext && data.public_id) {
+      window.__nu888NotifySaved?.(data.public_id);
+    }
   }catch(err){ console.error(err); alert("產生連結失敗，請稍後再試。"); }
   finally { if (clickedBtn){ clickedBtn.disabled=false; clickedBtn.textContent=originalText||'產生連結'; } }
 
@@ -1760,6 +1780,7 @@ function collectShareData(){
     cleanTime: quoteType==='estimate'&&!qs('#cleanDate').value&&!qs('#customerAddressSlots').value.trim()?'':qs("#cleanFull").textContent,
     otherNotes:qs("#otherNotes").value,
     taxIncluded: qs("#toggleTax")?.checked === true,
+    taxRate: Math.max(0, Math.min(100, Number(window.__quoteTaxRate ?? 5))),
     items, total: (function(){ try{ let sum=0; qsa("#quoteTable tbody tr").forEach(tr=>{ const v=parseInt(tr.querySelector(".subtotal")?.textContent||"0",10); sum+=isNaN(v)?0:v; }); return String(sum);}catch(_){return "0";} })()
   };
 }
@@ -1895,6 +1916,7 @@ function applyReadOnlyData(data){
   companyKeys.forEach(k=>qs('#'+k).value=String(data[k]||''));
   qs('#estimateExpiry').value=data.validUntil||'';
   quoteType=data.quoteType==='estimate'?'estimate':'work';
+  window.__quoteTaxRate = Math.max(0, Math.min(100, Number(data.taxRate ?? 5) || 0));
   // 新版連結不帶 tax 參數；含稅顯示直接依報價資料還原。舊報價仍可沿用網址參數。
   try {
     if (typeof data.taxIncluded === 'boolean') {
@@ -2661,7 +2683,8 @@ document.addEventListener('DOMContentLoaded', function(){
     renderSummary(discount);
     const after = Math.max(0, subtotal - discount);
     const showTax = document.getElementById('toggleTax')?.checked === true;
-    const taxRate = 0.05;
+    const taxRatePercent = Math.max(0, Math.min(100, Number(window.__quoteTaxRate ?? 5)));
+    const taxRate = taxRatePercent / 100;
     const tax = showTax ? Math.round(after * taxRate) : 0;
     const grand = after + tax;
     const container = document.getElementById('totalContainer');
@@ -2678,9 +2701,9 @@ document.addEventListener('DOMContentLoaded', function(){
       const giftValue = Number(window.__giftValueTotal || 0);
       const giftHtml = (typeof renderGiftTotalHint === 'function') ? renderGiftTotalHint(giftValue) : '';
       const totalLine = showTax
-        ? '<h5 class="mt-2 total-banner text-success">含稅 (5%)：<span id="totalWithTax">'+ grand +'</span> 元</h5>'
+        ? '<h5 class="mt-2 total-banner text-success">含稅 ('+ taxRatePercent +'%)：<span id="totalWithTax">'+ grand +'</span> 元</h5>'
         : '<h5 class="mt-2 total-banner">合計：<span id="total">'+ grand +'</span> 元</h5>';
-      if(quoteType==='estimate'){rows.push('<div class="d-flex justify-content-between small"><span>未稅金額</span><span>NT$ '+after+'</span></div>');rows.push('<div class="d-flex justify-content-between small"><span>營業稅（5%）</span><span>'+(showTax?'NT$ '+tax:'未計入')+'</span></div>');}
+      if(quoteType==='estimate'){rows.push('<div class="d-flex justify-content-between small"><span>未稅金額</span><span>NT$ '+after+'</span></div>');rows.push('<div class="d-flex justify-content-between small"><span>營業稅（'+taxRatePercent+'%）</span><span>'+(showTax?'NT$ '+tax:'未計入')+'</span></div>');}
       container.innerHTML = '<div class="d-flex flex-column gap-1">'+ rows.join('') + totalLine + giftHtml + '</div>';
     }
 
@@ -2940,3 +2963,152 @@ document.addEventListener('DOMContentLoaded',async()=>{
     window.__loadEditablePromo?.(d.promo);applyQuoteMode('work');qs('#quoteType').disabled=true;updateTotals();applyMobileLabels();
   }catch(e){alert('轉換失敗：'+e.message);location.replace('/quote/');}
 });
+
+
+/* ===== 888 帶入完整可編輯草稿（2026-11-30） =====
+ * 來源是 888 同意操作後的 window.opener；跨站傳輸使用 postMessage 指定來源。
+ * 不使用網址／localStorage 儲存姓名、電話、地址或報價內容；關閉草稿不建立正式連結。
+ */
+(function setupNu888DraftEditor() {
+  const query = new URLSearchParams(window.location.search);
+  const nonce = String(query.get('from888draft') || '');
+  const returnOrigin = String(query.get('returnOrigin') || '');
+  if (!/^[a-f0-9-]{20,100}$/i.test(nonce) || !window.opener) return;
+  let allowed = false;
+  try {
+    const url = new URL(returnOrigin);
+    const host = url.hostname.toLowerCase();
+    allowed = url.protocol === 'https:' && (
+      host === 'natural-uncle888.netlify.app' ||
+      host === '888.naturaluncle.com' ||
+      host.endsWith('.naturaluncle.com')
+    );
+    if (host === 'localhost' || host === '127.0.0.1') allowed = url.protocol === 'http:';
+  } catch (_) { return; }
+  if (!allowed || getCid()) return;
+  let loaded = false;
+  let saved = false;
+
+  function addDraftBanner() {
+    if (document.getElementById('nu888DraftBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'nu888DraftBanner';
+    banner.style.cssText = 'position:sticky;top:0;z-index:1050;padding:12px 16px;background:#eaf8f1;color:#145f47;border-bottom:1px solid #acd7c1;box-shadow:0 3px 10px #14392714;text-align:center;font-weight:650;line-height:1.5';
+    banner.textContent = '888 報價編輯草稿｜可修改所有欄位；確認無誤後按「產生報價單連結」才會正式建立。';
+    document.body.prepend(banner);
+    return banner;
+  }
+  function serviceNameOf(item) {
+    const name = String(item.service || '');
+    const option = String(item.option || '');
+    if (name === '冷氣清洗') return option.includes('吊隱') ? '吊隱式冷氣' : '分離式冷氣室內機';
+    return ({ '洗衣機清洗':'直立式洗衣機', '水塔清洗':'水塔',
+      '防霉處理':'防霉噴劑', '一體式水盤機型':'一體式水盤',
+      '超長費用':'分離式室內機長度 > 182cm' })[name] || name;
+  }
+  function setIfExists(selector, value) {
+    const input = qs(selector);
+    if (input && value != null) input.value = String(value);
+  }
+  function addEditableItem(item) {
+    const button = qs('#addRow');
+    if (!button || !item?.service) return;
+    button.click();
+    const tr = qs('#quoteTable tbody')?.lastElementChild;
+    if (!tr) return;
+    const sel = tr.querySelector('.service');
+    const opt = tr.querySelector('.option');
+    const name = serviceNameOf(item);
+    if (!Array.from(sel.options).some(o => o.value === name)) {
+      sel.add(new Option(name, name));
+    }
+    sel.value = name;
+    let optionValue = String(item.option || '');
+    const customOption = optionValue.startsWith('其他：');
+    if (customOption) optionValue = optionValue.slice(3).trim();
+    if (optionValue && !Array.from(opt.options).some(o => o.value === optionValue)) {
+      // 不丟失 888 自訂戶型、規格與人工輸入的附註；可再手動微調。
+      opt.add(new Option(optionValue, optionValue));
+    }
+    opt.value = optionValue;
+    tr.querySelector('.qty').value = String(Math.max(1, Number(item.qty) || 1));
+    const price = tr.querySelector('.price');
+    price.value = String(Number(item.price) || 0);
+    if (item.overridden === true) price.dataset.override = 'true';
+    else delete price.dataset.override;
+  }
+  function fillEditableDraft(data) {
+    if (loaded || !data || !Array.isArray(data.items)) return;
+    loaded = true;
+    window.__nu888DraftContext = {
+      nonce,
+      orderId: String(data.order888OrderId || ''),
+      quoteVersion: Number(data.order888QuoteVersion || 1)
+    };
+    applyQuoteMode(data.quoteType === 'estimate' ? 'estimate' : 'work');
+    setIfExists('#customerName', data.customer);
+    setIfExists('#customerPhone', data.phone);
+    setIfExists('#companyName', data.companyName);
+    setIfExists('#companyTaxId', data.companyTaxId);
+    setIfExists('#companyEmail', data.companyEmail);
+    setIfExists('#companyAddress', data.companyAddress);
+    setIfExists('#technicianName', data.technician);
+    setIfExists('#technicianPhone', data.techPhone);
+    setIfExists('#otherNotes', data.otherNotes);
+    setIfExists('#quoteIssuedAt', data.quoteIssuedAt);
+    if (data.validUntil) setIfExists('#estimateExpiry', data.validUntil);
+    if (data.taxRate !== undefined) window.__quoteTaxRate = Number(data.taxRate) || 5;
+    const tax = qs('#toggleTax'); if (tax) tax.checked = data.taxIncluded === true;
+    const date = qs('#cleanDate'); if (date) date.value = String(data.cleanDate || '');
+    const address = Array.isArray(data.address) ? data.address : [data.address || ''];
+    const slots = Array.isArray(data.addressSlots) ? data.addressSlots : [];
+    if (typeof setAddressesFromData === 'function') setAddressesFromData(address, slots);
+    if (typeof updateCleanFull === 'function') updateCleanFull();
+    qs('#quoteTable tbody')?.replaceChildren();
+    data.items.forEach(addEditableItem);
+    if (typeof window.__loadEditablePromo === 'function') window.__loadEditablePromo(data.promo);
+    if (typeof renderQuoteInfo === 'function') renderQuoteInfo();
+    updateTotals(); applyMobileLabels();
+    addDraftBanner();
+  }
+  window.__nu888NotifySaved = function(publicId) {
+    if (saved || !loaded) return;
+    saved = true;
+    window.__nu888LastPublicId = publicId;
+    try {
+      window.opener.postMessage({type:'nu888:quote-editor-saved', nonce, publicId}, returnOrigin);
+      const banner = addDraftBanner();
+      banner.textContent = '報價連結已建立，正在通知 888 完成訂單關聯…請保留這個分頁。';
+    } catch (_) { saved = false; }
+  };
+  window.addEventListener('message', event => {
+    if (event.source !== window.opener || event.origin !== returnOrigin || event.data?.nonce !== nonce) return;
+    if (event.data.type === 'nu888:quote-editor-prefill') fillEditableDraft(event.data.quote);
+    if (event.data.type === 'nu888:quote-editor-linked') {
+      const banner = addDraftBanner();
+      if (event.data.ok) {
+        banner.textContent = '✅ 報價單已建立並關聯至 888 訂單，現在可以複製連結傳送給客戶。';
+        banner.style.background = '#d5f5df';
+      } else {
+        banner.textContent = '⚠️ 報價連結已建立，但尚未成功回寫 888：' + String(event.data.error || '未知錯誤') + '。請保留此連結，暫勿傳給客戶。';
+        banner.style.background = '#ffefd9';
+        if (window.__nu888LastPublicId) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = '重試關聯 888';
+          retry.style.cssText = 'display:inline-block;margin-left:12px;border:1px solid #ac7729;color:#855a1e;background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer';
+          retry.addEventListener('click', () => {
+            window.opener?.postMessage({type:'nu888:quote-editor-saved', nonce, publicId:window.__nu888LastPublicId}, returnOrigin);
+          });
+          banner.appendChild(retry);
+        }
+      }
+    }
+  });
+  const announce = () => {
+    if (saved) return;
+    try { window.opener.postMessage({ type:'nu888:quote-editor-ready', nonce }, returnOrigin); } catch (_) {}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(announce, 50), {once:true});
+  else setTimeout(announce, 50);
+})();
