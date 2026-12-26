@@ -1245,8 +1245,10 @@ body.estimate-mode .nu-important-box {display:none!important;}
 body.estimate-mode.estimate-readonly .addr-schedule-add {display:none!important;}
 body.estimate-mode .summary-main-subtitle {font-size:.9rem;}
 </style>
+<link rel="stylesheet" href="/quote-ui-rev2.css?v=20261226-rev2">
+<script defer src="/quote-ui-rev2.js?v=20261226-rev2"></script>
 </head>
-<body>
+<body class="quote-page">
 <header class="quote-header"><h1 class="visually-hidden">自然大叔 線上報價單</h1></header>
 
 <div class="container-quote">
@@ -1798,7 +1800,7 @@ body.estimate-mode .summary-main-subtitle {font-size:.9rem;}
 <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <!-- GA4 僅在顧客分享報價連結上啟用；內部建立/管理頁不追蹤。 -->
 <script defer src="/ga4-tracking.js?v=20261023"></script>
-<script defer src="/app.js?v=20261130-888-edit-before-share"></script>
+<script defer src="/app.js?v=20261226-quote-rev2"></script>
 <script>
 // Unified mobile bottom bar logic: single source of UI/event handling
 (function() {
@@ -1871,7 +1873,7 @@ body.estimate-mode .summary-main-subtitle {font-size:.9rem;}
     // 有任一可編輯欄位就視為可編輯；全部不可編輯則唯讀
     var fields = Array.prototype.slice.call(document.querySelectorAll('input, select, textarea'));
     if (fields.length === 0) return false;
-    var anyEditable = fields.some(function(el){ return !el.disabled && !el.readOnly; });
+    var anyEditable = fields.some(function(el){ return !el.closest('[data-qu-dialog]') && !el.disabled && !el.readOnly; });
     return !anyEditable;
   }
   function isPendingStatus() {
@@ -1941,78 +1943,6 @@ body.estimate-mode .summary-main-subtitle {font-size:.9rem;}
   applyMobileBarLogic();
 })();
 </script>
-<!-- 美化：同意報價說明彈窗（scoped） -->
-<div id="confirmModal" class="confirm-modal-backdrop" hidden>
-  <div class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
-    <header>
-      <div id="confirmModalTitle">已收到您的同意<span class="badge">感謝配合</span></div>
-      <button type="button" id="confirmModalClose" class="btn">關閉</button>
-    </header>
-    <div class="body" id="confirmModalBody"></div>
-    <div class="actions">
-      <button type="button" id="confirmModalOk" class="btn primary">確定</button>
-    </div>
-  </div>
-</div>
-
-
-<!-- 作廢原因輸入 Modal -->
-<div class="modal fade" id="cancelReasonModal" tabindex="-1" aria-labelledby="cancelReasonLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content shadow-lg">
-      <div class="modal-header border-0">
-        <h5 class="modal-title" id="cancelReasonLabel">取消 / 作廢</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-      </div>
-      <div class="modal-body">
-        <div class="mb-2 small text-muted">（可留空）若需要，請填寫取消/作廢原因：</div>
-        <textarea id="cancelReasonInput" data-skip-readonly="1" class="form-control" rows="3" placeholder="例如：客戶改期、金額需重算…"></textarea>
-        <div class="form-text">提交後將把狀態設為「已作廢」，並同步於清單與檢視頁。</div>
-      </div>
-      <div class="modal-footer border-0">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">先不要</button>
-        <button type="button" class="btn btn-danger" id="cancelReasonSubmit">確認作廢</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- 已作廢完成 Modal -->
-<div class="modal fade" id="cancelDoneModal" tabindex="-1" aria-labelledby="cancelDoneLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content shadow-lg">
-      <div class="modal-header border-0">
-        <h5 class="modal-title" id="cancelDoneLabel">已作廢</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-      </div>
-      <div class="modal-body">
-        <div class="d-flex align-items-start">
-          <div class="me-2 fs-3">✅</div>
-          <div>
-            <div class="fw-bold">此報價單已成功設為「作廢」。</div>
-            <div class="small text-muted" id="cancelDoneInfo">系統已更新標示與狀態。</div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer border-0">
-        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">知道了</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- 右上角 Toast（行動裝置更醒目；也供唯讀提示使用） -->
-<div class="toast-container position-fixed top-0 end-0 p-3">
-  <div id="cancelToast" class="toast align-items-center border-0" role="status" aria-live="polite" aria-atomic="true">
-    <div class="d-flex">
-      <div class="toast-body">報價單已作廢。</div>
-      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="關閉"></button>
-    </div>
-  </div>
-</div>
-
-
-
 <style>
 
 /* === Customer-facing quote emphasis patch ===
@@ -2326,120 +2256,6 @@ body.estimate-mode .summary-main-subtitle {font-size:.9rem;}
 </style>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-<!-- Ensure cancel reason textarea is always editable (scoped fix) -->
-<style>
-  /* 防止外層的 pointer-events 或 disabled 影響到 Modal 內輸入框 */
-  #cancelReasonModal, #cancelReasonModal * { pointer-events: auto !important; }
-</style>
-<script>
-(function(){
-  function enableCancelTextarea(){
-    try{
-      var ta = document.getElementById('cancelReasonInput');
-      if (!ta) return;
-      // 移除任何全域唯讀/禁用設定
-      ta.disabled = false;
-      ta.readOnly = false;
-      ta.removeAttribute('disabled');
-      ta.removeAttribute('readonly');
-      ta.classList.remove('disabled');
-      ta.style.pointerEvents = 'auto';
-      // 聚焦到最後
-      setTimeout(function(){ try{ ta.focus(); ta.selectionStart = ta.value.length; }catch(_){} }, 50);
-    }catch(_){}
-  }
-  // Modal 開啟時確保可輸入
-  document.addEventListener('shown.bs.modal', function(e){
-    if (e && e.target && e.target.id === 'cancelReasonModal') enableCancelTextarea();
-  });
-  // 頁面載入也跑一次（避免先前被全域程式鎖住）
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', enableCancelTextarea);
-  } else {
-    enableCancelTextarea();
-  }
-})();
-</script>
-
-<!-- Cancel / 作廢：輸入原因 Modal -->
-<div id="cancel-modal" class="nu-modal hidden" aria-modal="true" role="dialog" aria-labelledby="cancel-title">
-  <div class="nu-modal__overlay" data-close="1"></div>
-  <div class="nu-modal__card" role="document">
-    <div class="nu-modal__header">
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2Zm1 11h-2V7h2v6Zm0 4h-2v-2h2v2Z"/></svg>
-      <h3 id="cancel-title">取消 / 作廢</h3>
-    </div>
-
-    <div class="nu-modal__body">
-      <p class="nu-muted">請輸入取消/作廢原因（可留空），或點選常見原因快速帶入：</p>
-
-      <div class="nu-chips" id="cancel-presets">
-        <button type="button" class="nu-chip" data-text="客戶取消預約">客戶取消預約</button>
-        <button type="button" class="nu-chip" data-text="資訊填寫錯誤，需重開報價">資訊錯誤</button>
-        <button type="button" class="nu-chip" data-text="價格/內容需調整，將另行提供">需調整內容</button>
-        <button type="button" class="nu-chip" data-text="重複建立">重複建立</button>
-      </div>
-
-      <label class="nu-label" for="cancel-reason">取消/作廢原因</label>
-      <textarea id="cancel-reason" class="nu-input" rows="4" placeholder="（選填）例如：客戶臨時更改時間，將另行安排"></textarea>
-
-      <div class="nu-check">
-        <input id="cancel-lock" type="checkbox" checked />
-        <label for="cancel-lock">同時鎖定此報價（避免再次被變更）</label>
-      </div>
-    </div>
-
-    <div class="nu-modal__footer">
-      <button type="button" class="nu-btn nu-btn--ghost" data-close="1">返回</button>
-      <button type="button" class="nu-btn nu-btn--danger" id="cancel-submit">確認作廢</button>
-    </div>
-  </div>
-</div>
-
-<!-- 成功 / 訊息 Modal -->
-<div id="nu-alert" class="nu-modal hidden" aria-modal="true" role="dialog" aria-live="polite">
-  <div class="nu-modal__overlay" data-close="1"></div>
-  <div class="nu-modal__card" role="document">
-    <div class="nu-modal__header">
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 .001 20.001A10 10 0 0 0 12 2Zm-1 14l-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10l-6 6Z"/></svg>
-      <h3 id="alert-title">完成</h3>
-    </div>
-    <div class="nu-modal__body" id="alert-message">已作廢。</div>
-    <div class="nu-modal__footer">
-      <button type="button" class="nu-btn" data-close="1">知道了</button>
-    </div>
-  </div>
-</div>
-
-<!-- 新增加價項目 Dialog（美化版） -->
-<dialog id="addSurchargeDialog" class="nice-dialog">
-  <form method="dialog" class="nice-dialog__card">
-    <div class="nice-dialog__header">
-      <h3 class="nice-dialog__title">新增加價項目</h3>
-      <p class="nice-dialog__desc">請輸入要新增的加價項目名稱</p>
-    </div>
-
-    <div class="nice-dialog__body">
-      <label class="nice-dialog__label" for="addSurchargeInput">項目名稱</label>
-      <input
-        id="addSurchargeInput"
-        class="nice-dialog__input"
-        type="text"
-        placeholder="例如：高樓層搬運費"
-        maxlength="30"
-        autocomplete="off"
-      />
-      <div id="addSurchargeError" class="nice-dialog__error" aria-live="polite"></div>
-    </div>
-
-    <div class="nice-dialog__footer">
-      <button id="addSurchargeCancel" class="nice-dialog__btn nice-dialog__btn--ghost" value="cancel">取消</button>
-      <button id="addSurchargeOk" class="nice-dialog__btn nice-dialog__btn--primary" value="ok">確定</button>
-    </div>
-  </form>
-</dialog>
-
 
 <script>
   // PWA：允許手機瀏覽器「加入主畫面」，用接近 App 的 standalone 模式開啟

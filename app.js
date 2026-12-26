@@ -1,69 +1,7 @@
 
 function askCustomSurchargeName() {
-  const dialog = document.getElementById("addSurchargeDialog");
-  const input = document.getElementById("addSurchargeInput");
-  const error = document.getElementById("addSurchargeError");
-  const okBtn = document.getElementById("addSurchargeOk");
-  const cancelBtn = document.getElementById("addSurchargeCancel");
-
-  // Fallback for browsers without <dialog>
-  if (!dialog || typeof dialog.showModal !== "function") {
-    const name = (prompt("請輸入要新增的加價項目名稱：") || "").trim();
-    return Promise.resolve(name || null);
-  }
-
-  return new Promise((resolve) => {
-    const cleanup = () => {
-      dialog.removeEventListener("close", onClose);
-      dialog.removeEventListener("cancel", onCancel);
-    };
-
-    const onCancel = (e) => {
-      // ESC cancel
-      e.preventDefault();
-      input.value = "";
-      error.textContent = "";
-      dialog.close("cancel");
-    };
-
-    const onClose = () => {
-      const v = (input.value || "").trim();
-      cleanup();
-      if (dialog.returnValue !== "ok") return resolve(null);
-      return resolve(v || null);
-    };
-
-    input.value = "";
-    error.textContent = "";
-
-    okBtn.onclick = (ev) => {
-      const v = (input.value || "").trim();
-      if (!v) {
-        ev.preventDefault();
-        error.textContent = "請輸入項目名稱。";
-        input.focus();
-        return;
-      }
-      if (v.length > 30) {
-        ev.preventDefault();
-        error.textContent = "項目名稱請勿超過 30 個字。";
-        input.focus();
-        return;
-      }
-      error.textContent = "";
-      dialog.close("ok");
-    };
-
-    cancelBtn.onclick = () => dialog.close("cancel");
-
-    dialog.addEventListener("cancel", onCancel);
-    dialog.addEventListener("close", onClose);
-
-    dialog.showModal();
-    setTimeout(() => input.focus(), 0);
-  });
+  return QuoteUI.prompt('新增加價項目', '項目名稱', '例如：高樓層搬運費', 30);
 }
-
 
 /* ===== UI helpers for cancelled state ===== */
 function showCancelledUI(reason, timeText){
@@ -80,10 +18,11 @@ function showCancelledUI(reason, timeText){
   }catch(_){ /* noop */ }
 }
 
-function alertCancelledOnce(){
+function alertCancelledOnce(reason=''){
   if (window.__ALERTED_CANCELLED__) return;
   window.__ALERTED_CANCELLED__ = true;
-  try{ alert('⚠️ 注意：本報價單已作廢，僅供查看，請勿繼續操作。'); }catch(_){}
+  const detail = reason || window.QUOTE_REASON || window.__QUOTE_CANCEL_REASON__ || '';
+  QuoteUI.notice('報價單已作廢','本報價單已作廢，僅供查看用途。請勿再分享、修改或入帳使用。'+(detail?'\n\n原因：'+detail:''),'danger','我知道了');
 }
 /* ===== end helpers ===== */
 
@@ -156,14 +95,14 @@ function applyQuoteMode(type, readonly=false, data={}){
 }
 function validateEstimate(payload){
   if(payload.quoteType!=='estimate') return true;
-  if(!payload.customer.trim()&&!payload.companyName.trim()){alert('請填寫公司名稱或聯絡人姓名。');return false;}
-  if(payload.companyTaxId&&!/^\d{8}$/.test(payload.companyTaxId)){alert('統一編號須為 8 位數字。');return false;}
-  if(payload.companyEmail&&!qs('#companyEmail').checkValidity()){alert('電子郵件格式不正確。');return false;}
-  if(!payload.validUntil||payload.validUntil<payload.quoteIssuedAt||payload.validUntil<taipeiToday()){alert('請設定不早於今天及報價日期的有效期限。');return false;}
-  if(!payload.items.some(i=>i.service)){alert('請至少新增一個服務項目。');return false;}
+  if(!payload.customer.trim()&&!payload.companyName.trim()){QuoteUI.alert('請填寫公司名稱或聯絡人姓名。');return false;}
+  if(payload.companyTaxId&&!/^\d{8}$/.test(payload.companyTaxId)){QuoteUI.alert('統一編號須為 8 位數字。');return false;}
+  if(payload.companyEmail&&!qs('#companyEmail').checkValidity()){QuoteUI.alert('電子郵件格式不正確。');return false;}
+  if(!payload.validUntil||payload.validUntil<payload.quoteIssuedAt||payload.validUntil<taipeiToday()){QuoteUI.alert('請設定不早於今天及報價日期的有效期限。');return false;}
+  if(!payload.items.some(i=>i.service)){QuoteUI.alert('請至少新增一個服務項目。');return false;}
   return true;
 }
-function forceReadOnlyBlank(){ qsa('input,textarea,select,button').forEach(e=>e.disabled=true); toggle(qs('#quoteTypeEditor'),false); }
+function forceReadOnlyBlank(){ qsa('input,textarea,select,button').forEach(e=>{if(!e.closest('[data-qu-dialog]'))e.disabled=true;}); toggle(qs('#quoteTypeEditor'),false); }
 function setText(el, s){ if (el) el.textContent = String(s); }
 function addClass(el, c){ if (el) el.classList.add(c); }
 function removeClass(el, c){ if (el) el.classList.remove(c); }
@@ -1518,7 +1457,7 @@ function buildConfirmNotice(items = []){
 ===================== */
 async function handleConfirmSubmit(clickedBtn){
   if (clickedBtn && clickedBtn.disabled) return;
-  if(estimateExpired){alert('此報價已逾期，請與我們聯繫。');return;}
+  if(estimateExpired){QuoteUI.alert('此報價已逾期，請與我們聯繫。');return;}
   const originalText = clickedBtn ? clickedBtn.textContent : '';
 
   try{
@@ -1548,7 +1487,7 @@ async function handleConfirmSubmit(clickedBtn){
 
     if (!res.ok){
       const message = await res.text();
-      alert('送出失敗：' + message);
+      QuoteUI.alert('送出失敗：' + message);
       if (clickedBtn){
         clickedBtn.disabled = false;
         clickedBtn.textContent = originalText;
@@ -1567,7 +1506,7 @@ async function handleConfirmSubmit(clickedBtn){
 
       if (!lockRes.ok){
         console.error('報價封存失敗：', await lockRes.text());
-        alert('已收到您的確認，但報價封存狀態更新失敗，請與我們聯繫。');
+        QuoteUI.alert('已收到您的確認，但報價封存狀態更新失敗，請與我們聯繫。');
         if (clickedBtn){
           clickedBtn.disabled = false;
           clickedBtn.textContent = originalText;
@@ -1602,7 +1541,7 @@ async function handleConfirmSubmit(clickedBtn){
 
   }catch(err){
     console.error(err);
-    alert('送出失敗，請稍後再試。');
+    QuoteUI.alert('送出失敗，請稍後再試。');
     if (clickedBtn){
       clickedBtn.disabled = false;
       clickedBtn.textContent = originalText;
@@ -1666,7 +1605,7 @@ async function copyTextLineBasic(text, btn){
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
     else { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
     if (btn){ const orig=btn.textContent; btn.textContent='✅ 已複製'; setTimeout(()=>btn.textContent=orig,1500); }
-  }catch(_){ alert('複製失敗，請手動選取複製'); }
+  }catch(_){ QuoteUI.alert('複製失敗，請手動選取複製'); }
 }
 function injectLineMessageTools(shareUrl){
   const box = qs('#shareLinkBox');
@@ -1715,12 +1654,12 @@ async function handleShareClick(){
       signal: ac.signal
     });
     clearTimeout(to);
-    if(!res.ok){ const t = await res.text().catch(()=> ''); alert("產生連結失敗：" + (t||("HTTP "+res.status))); return; }
+    if(!res.ok){ const t = await res.text().catch(()=> ''); QuoteUI.alert("產生連結失敗：" + (t||("HTTP "+res.status))); return; }
     const raw = await res.text();
     let data; try{ data = JSON.parse(raw); }catch(_){ data = {}; }
     // 含稅設定已儲存在報價資料中，分享網址本身維持乾淨的日期流水號格式。
     const hrefWithTax = data.share_url || data.pdf_url || "#";
-    if(data.existing){alert("此事前報價已轉換，將開啟既有施工確認單；本次編輯未另行儲存。");location.href=hrefWithTax+"?admin=1";return;}
+    if(data.existing){await QuoteUI.alert("此事前報價已轉換，將開啟既有施工確認單；本次編輯未另行儲存。");location.href=hrefWithTax+"?admin=1";return;}
     const box = qs("#shareLinkBox");
     removeClass(box, "d-none");
     box.innerHTML = `
@@ -1736,13 +1675,13 @@ async function handleShareClick(){
         if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link);
         else { const ta=document.createElement('textarea'); ta.value=link; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
         const el=qs('#copyLinkBtn'); const orig=el.textContent; el.textContent="✅ 已複製"; setTimeout(()=> el.textContent=orig,1500);
-      }catch(_){ alert("複製失敗，請手動選取複製"); }
+      }catch(_){ QuoteUI.alert("複製失敗，請手動選取複製"); }
     });
     try{ injectLineMessageTools(hrefWithTax); }catch(e){ console.warn('LINE 訊息工具產生失敗', e); }
     if (window.__nu888DraftContext && data.public_id) {
       window.__nu888NotifySaved?.(data.public_id);
     }
-  }catch(err){ console.error(err); alert("產生連結失敗，請稍後再試。"); }
+  }catch(err){ console.error(err); QuoteUI.alert("產生連結失敗，請稍後再試。"); }
   finally { if (clickedBtn){ clickedBtn.disabled=false; clickedBtn.textContent=originalText||'產生連結'; } }
 
 }
@@ -2015,8 +1954,8 @@ qs("#technicianName").value = data.technician|| "";
     tbody.appendChild(tr);
   });
 
-  qsa("input, textarea").forEach(el=>el.setAttribute("readonly", true));
-  qsa("select").forEach(el=>el.setAttribute("disabled", true));
+  qsa("input, textarea").forEach(el=>{if(!el.closest("[data-qu-dialog]"))el.setAttribute("readonly", true);});
+  qsa("select").forEach(el=>{if(!el.closest("[data-qu-dialog]"))el.setAttribute("disabled", true);});
   try{ setAddressUIReadOnly(true); }catch(_){ }
   ["addRow","shareLinkBtn","shareLinkBtnMobile"].forEach(id=>{ const el = qs("#"+id); if(el) el.style.display="none"; });
 
@@ -2234,7 +2173,7 @@ applyReadOnlyData(data);
       return;
     }catch(e){
       console.error("讀取分享資料失敗：", e);
-      alert("此連結已失效或資料讀取失敗。");
+      QuoteUI.alert("此連結已失效或資料讀取失敗。");
       forceReadOnlyBlank();
       addClass(qs("#confirmBtnDesktop"), "d-none");
       addClass(qs("#confirmBtnMobile"), "d-none");
@@ -2283,7 +2222,7 @@ applyReadOnlyData(data);
 async function callCancel(reason, lock) {
   const id = getCid();
   if (!id) {
-    alert("找不到報價單 ID，無法作廢。");
+    QuoteUI.alert("找不到報價單 ID，無法作廢。");
     return;
   }
   const dBtn = qs('#cancelBtnDesktop');
@@ -2318,7 +2257,7 @@ async function callCancel(reason, lock) {
     niceAlert('已作廢。');
   } catch (err) {
     console.error("取消/作廢失敗：", err);
-    alert("作廢失敗：" + (err.message || err));
+    QuoteUI.alert("作廢失敗：" + (err.message || err));
     if (dBtn) dBtn.textContent = origD;
     if (mBtn) mBtn.textContent = origM;
     [dBtn, mBtn].forEach(b => { if (b) b.disabled = false; });
@@ -2451,19 +2390,7 @@ document.addEventListener('DOMContentLoaded', function(){
   }
 
   function showCancellationModal(){
-    const backdrop = document.createElement('div');
-    backdrop.className = 'cancel-modal-backdrop';
-    const reason = getCancelReason();
-    backdrop.innerHTML = `
-      <div class="cancel-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title">
-        <header><span id="cancel-modal-title">⚠️ 注意</span><span class="badge">已作廢</span></header>
-        <div class="body">本報價單已作廢，僅供查看用途。請勿再分享、修改或入帳使用。${reason ? ('<br><br><strong>原因：</strong>' + reason) : ''}</div>
-        <div class="actions"><button class="btn primary" id="cancel-modal-ok">我知道了</button></div>
-      </div>`;
-    document.body.appendChild(backdrop);
-    function close(){ if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); }
-    document.getElementById('cancel-modal-ok').addEventListener('click', close);
-    backdrop.addEventListener('click', function(e){ if (e.target === backdrop) close(); });
+    alertCancelledOnce(getCancelReason());
   }
 
   function diagnostics(){
@@ -2494,65 +2421,12 @@ document.addEventListener('DOMContentLoaded', function(){
 })();
 // === End Cancellation Warning Modal (debuggable & overrideable) ===
 
-// === Confirmed Modal（僅能由使用者主動關閉，不使用倒數或自動重新整理）===
-(function(){
-  window.__confirmModalShow = function(customText){
-    const defaultText = '✅ 已確認\n此報價單已完成確認並封存，僅供查看。';
-    const text = (typeof customText === 'string' && customText.trim().length > 0) ? customText : defaultText;
+// === Confirmed Modal：統一 Rev2 視窗，保留顧客自行關閉行為 ===
+window.__confirmModalShow = function(customText){
+  const text = typeof customText === 'string' && customText.trim() ? customText : '已確認\n此報價單已完成確認並封存，僅供查看。';
+  return QuoteUI.notice(quoteType==='estimate'?'事前報價已接受':'報價確認完成｜服務注意事項',text,'success','我已閱讀並關閉');
+};
 
-    // 避免重複點擊時同時出現多個確認視窗。
-    document.querySelectorAll('.confirm-modal-backdrop[data-confirm-notice="1"]').forEach((el)=>el.remove());
-
-    const backdrop = document.createElement('div');
-    backdrop.className = 'confirm-modal-backdrop';
-    backdrop.dataset.confirmNotice = '1';
-
-    const modal = document.createElement('section');
-    modal.className = 'confirm-modal';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-labelledby', 'confirm-notice-title');
-    modal.setAttribute('aria-describedby', 'confirm-notice-body');
-
-    const header = document.createElement('header');
-    const title = document.createElement('span');
-    title.id = 'confirm-notice-title';
-    title.textContent = quoteType==='estimate'?'事前報價已接受':'報價確認完成｜服務注意事項';
-    header.appendChild(title);
-
-    const body = document.createElement('div');
-    body.className = 'body';
-    body.id = 'confirm-notice-body';
-    body.textContent = text;
-
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-    const closeButton = document.createElement('button');
-    closeButton.type = 'button';
-    closeButton.className = 'btn primary';
-    closeButton.textContent = '我已閱讀並關閉';
-    actions.appendChild(closeButton);
-
-    modal.append(header, body, actions);
-    backdrop.appendChild(modal);
-    document.body.appendChild(backdrop);
-    document.documentElement.style.overflow = 'hidden';
-
-    function close(){
-      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
-      document.documentElement.style.overflow = '';
-    }
-
-    closeButton.addEventListener('click', close);
-    backdrop.addEventListener('keydown', function(event){
-      if (event.key === 'Escape') close();
-    });
-
-    // 不綁定 backdrop 點擊關閉，也沒有 setTimeout；必須由顧客主動按按鈕或 Escape。
-    requestAnimationFrame(()=>closeButton.focus());
-  };
-})();
-// === End Confirmed Modal ===
 
 document.addEventListener('DOMContentLoaded', function(){
   // Initialize tax mode from URL (?tax=1 or ?tax=0)
@@ -2859,78 +2733,9 @@ function lockPromoReadOnly(){
 
 
 
-// ===== Modal helpers (enhanced, allow typing even in read-only pages) =====
-function nuOpenModal(el){ el.classList.remove('hidden'); document.documentElement.style.overflow='hidden'; }
-function nuCloseModal(el){ el.classList.add('hidden'); document.documentElement.style.overflow=''; }
-
-function askCancelReason() {
-  return new Promise((resolve) => {
-    const root = document.getElementById('cancel-modal');
-    const ta = document.getElementById('cancel-reason');
-    const lock = document.getElementById('cancel-lock');
-    const presets = document.getElementById('cancel-presets');
-    const btnOk = document.getElementById('cancel-submit');
-
-    // 解除任何全域唯讀/禁用（部分頁面會把所有 input/textarea 設 readonly/disabled）
-    if (ta) { ta.readOnly = false; ta.disabled = false; ta.removeAttribute('readonly'); ta.removeAttribute('disabled'); }
-    if (lock) { lock.disabled = false; lock.removeAttribute('disabled'); }
-
-    root.querySelectorAll('[data-close="1"]').forEach(el => el.onclick = () => { nuCloseModal(root); resolve(null); });
-
-    // chips
-    if (presets) presets.querySelectorAll('.nu-chip').forEach(chip => {
-      chip.onclick = () => { ta.value = chip.dataset.text || ''; ta.focus(); };
-    });
-
-    // Ctrl/Cmd+Enter 送出
-    if (ta) ta.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') btnOk.click();
-    }, { once:false });
-
-    // ESC 關閉
-    root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { nuCloseModal(root); resolve(null); } }, { once:false });
-
-    // 送出
-    btnOk.onclick = () => {
-      const reason = (ta?.value || '').trim();
-      const shouldLock = !!(lock && lock.checked);
-      nuCloseModal(root);
-      resolve({ reason, lock: shouldLock });
-      setTimeout(()=>{ if(ta){ ta.value=''; } if(lock){ lock.checked=true; } }, 200);
-    };
-
-    nuOpenModal(root);
-    setTimeout(()=> ta && ta.focus(), 60);
-  });
-}
-
-function niceAlert(message='完成', title='完成'){
-  const root = document.getElementById('nu-alert');
-  if (!root) return alert(message);
-  root.querySelector('#alert-title').textContent = title;
-  root.querySelector('#alert-message').textContent = message;
-  root.querySelectorAll('[data-close="1"]').forEach(el=> el.onclick = () => nuCloseModal(root));
-  nuOpenModal(root);
-}
-
-
-// ===== Override window.alert to use pretty modal when available =====
-(function(){
-  try {
-    if (typeof window !== 'undefined') {
-      window.__orig_alert = window.__orig_alert || window.alert;
-      window.alert = function(msg){
-        try{
-          if (document.getElementById('nu-alert')) {
-            niceAlert(String(msg), /錯誤|失敗/i.test(String(msg)) ? '提示' : '完成');
-            return;
-          }
-        }catch(e){}
-        return window.__orig_alert(String(msg));
-      };
-    }
-  } catch(_) {}
-})();
+// ===== Quote Rev2 共用彈窗 =====
+function askCancelReason() { return QuoteUI.cancelQuote(); }
+function niceAlert(message='完成', title='完成'){ return QuoteUI.notice(title,message,'success','知道了'); }
 
 // 僅在建立頁顯示類型切換，舊分享連結預設仍為施工確認。
 document.addEventListener('DOMContentLoaded',async()=>{
@@ -2961,7 +2766,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       tr.querySelector('.qty').value=it.qty;const price=tr.querySelector('.price');price.value=it.price;price.dataset.override='true';
     });
     window.__loadEditablePromo?.(d.promo);applyQuoteMode('work');qs('#quoteType').disabled=true;updateTotals();applyMobileLabels();
-  }catch(e){alert('轉換失敗：'+e.message);location.replace('/quote/');}
+  }catch(e){await QuoteUI.alert('轉換失敗：'+e.message);location.replace('/quote/');}
 });
 
 

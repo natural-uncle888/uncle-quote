@@ -96,8 +96,10 @@
   .table-danger .btn-outline-secondary { border-color: rgba(255,255,255,.5); color:#fff; }
 </style>
 
+<link rel="stylesheet" href="/quote-ui-rev2.css?v=20261226-rev2">
+<script defer src="/quote-ui-rev2.js?v=20261226-rev2"></script>
 </head>
-<body>
+<body class="quote-admin">
 <div class="container py-4">
   <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-2">
     <div>
@@ -291,53 +293,6 @@
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-
-
-
-
-
-<!-- 作廢原因檢視 Modal -->
-<div class="modal fade" id="cancelReasonViewModal" tabindex="-1" aria-labelledby="cancelReasonViewLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content shadow-lg">
-      <div class="modal-header border-0">
-        <h5 class="modal-title" id="cancelReasonViewLabel">作廢原因</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-      </div>
-      <div class="modal-body">
-        <div id="cancelReasonViewText" class="text-break">（未填寫）</div>
-      </div>
-      <div class="modal-footer border-0">
-        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">知道了</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-
-
-
-
-<!-- 刪除確認 Modal -->
-<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content shadow-lg">
-      <div class="modal-header border-0">
-        <h5 class="modal-title" id="deleteConfirmLabel">刪除報價單</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-      </div>
-      <div class="modal-body">
-        <div class="mb-2">確定要刪除這筆報價單嗎？此動作無法復原。</div>
-        <div class="small text-muted">ID：<span id="delIdText">—</span></div>
-      </div>
-      <div class="modal-footer border-0">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
-        <button type="button" class="btn btn-danger" id="deleteConfirmSubmit">我要刪除</button>
       </div>
     </div>
   </div>
@@ -544,12 +499,12 @@ function renderItems(items){
     const tr = document.createElement("tr");
     tr.setAttribute("data-ts", String(new Date(it.created_at).getTime() || ""));
     tr.innerHTML = `
-      <td class="text-nowrap">${fmtDate(it.created_at)}</td>
-      <td class="cust-cell text-muted small">—</td>
-      <td class="total-cell fw-bold">—</td>
-      <td class="status-cell">—</td>
-      <td class="id-mono small">${escapeHtml(it.id)}</td>
-      <td>
+      <td data-label="建立時間" class="text-nowrap">${fmtDate(it.created_at)}</td>
+      <td data-label="客戶" class="cust-cell text-muted small">—</td>
+      <td data-label="合計" class="total-cell fw-bold">—</td>
+      <td data-label="確認" class="status-cell">—</td>
+      <td data-label="ID" class="id-mono small">${escapeHtml(it.id)}</td>
+      <td data-label="動作">
         <div class="btn-group">
           <a class="btn btn-primary btn-sm" href="${it.link}" target="_blank">開啟</a>
           <button class="btn btn-outline-secondary btn-sm copy">複製連結</button>
@@ -566,7 +521,7 @@ function renderItems(items){
     tr.querySelector(".copy").addEventListener("click", async ()=>{
       try{ await navigator.clipboard.writeText(it.link);
            const b=tr.querySelector(".copy"); const t=b.textContent; b.textContent="已複製"; setTimeout(()=>b.textContent=t,1200);
-      }catch(_){ alert("複製失敗"); }
+      }catch(_){ QuoteUI.alert("複製失敗"); }
     });
     // 刪除按鈕
     tr.querySelector(".delete").addEventListener("click", async ()=>{
@@ -580,7 +535,7 @@ function renderItems(items){
         });
         if (!r.ok) {
           const txt = await r.text();
-          alert("刪除失敗：" + txt);
+          QuoteUI.alert("刪除失敗：" + txt);
           return;
         }
         tr.remove();
@@ -589,7 +544,7 @@ function renderItems(items){
         recomputeAggregates();
       }catch(err){
         console.error(err);
-        alert("刪除失敗，請稍後再試");
+        QuoteUI.alert("刪除失敗，請稍後再試");
       }
     });
     frag.appendChild(tr);
@@ -624,9 +579,9 @@ function renderItems(items){
       const convert=tr.querySelector('.convert-estimate');
       if(isEstimate&&locked&&!cancelled&&ctxc.accepted_at){convert.classList.remove('d-none');convert.addEventListener('click',async()=>{
         convert.disabled=true;
-        try{ const id=String(it.id).split('/').pop();const existing=await fetchDetail(id+'-work');if(existing?.data?.sourceQuoteId===id){alert('此事前報價已轉換，將開啟原施工確認單。');location.href='/q/'+encodeURIComponent(id.replace(/^q-/,'')+'-work')+'?admin=1';return;}
+        try{ const id=String(it.id).split('/').pop();const existing=await fetchDetail(id+'-work');if(existing?.data?.sourceQuoteId===id){await QuoteUI.alert('此事前報價已轉換，將開啟原施工確認單。');location.href='/q/'+encodeURIComponent(id.replace(/^q-/,'')+'-work')+'?admin=1';return;}
           location.href='/quote/?fromEstimate='+encodeURIComponent(id);
-        }catch(e){alert('讀取轉換狀態失敗，請稍後再試');}finally{convert.disabled=false;}
+        }catch(e){QuoteUI.alert('讀取轉換狀態失敗，請稍後再試');}finally{convert.disabled=false;}
       });}
       const statusClass = cancelled ? 'bg-danger' : (locked ? 'bg-success' : 'bg-info');
       // 解析作廢原因：優先 context.custom，再看 tags（unicode 版本優先）
@@ -908,40 +863,11 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 </script><script>
 function showCancelReasonView(msg){
-  try{
-    const box = document.getElementById('cancelReasonViewText');
-    if (box) box.textContent = (msg && String(msg).trim()) ? String(msg) : '（未填寫）';
-    const Modal = (window.bootstrap || window.bootstrap5 || {}).Modal;
-    const el = document.getElementById('cancelReasonViewModal');
-    if (Modal && el){ new Modal(el).show(); } else { alert(box ? box.textContent : (msg || '（未填寫）')); }
-  }catch(_){ alert(msg || '（未填寫）'); }
+  return QuoteUI.notice('作廢原因', String(msg || '').trim() || '（未填寫）','info','知道了');
 }
 </script><script>
 function showDeleteConfirm(meta, cb){
-  try{
-    var id = (meta && meta.id) || '';
-    var el = document.getElementById('deleteConfirmModal');
-    var idSpan = document.getElementById('delIdText');
-    if (idSpan) idSpan.textContent = id || '—';
-    var Modal = (window.bootstrap || window.bootstrap5 || {}).Modal;
-    if (!Modal || !el){
-      var ok = confirm('確定要刪除這筆報價單嗎？此動作無法復原。\nID：' + id);
-      cb && cb(!!ok);
-      return;
-    }
-    var m = new Modal(el, { backdrop:'static' });
-    var submit = document.getElementById('deleteConfirmSubmit');
-    function cleanup(){
-      try{
-        submit.removeEventListener('click', onOk);
-        el.removeEventListener('hidden.bs.modal', onHide);
-      }catch(_){}
-    }
-    function onOk(){ cleanup(); m.hide(); cb && cb(true); }
-    function onHide(){ cleanup(); cb && cb(false); }
-    submit.addEventListener('click', onOk);
-    el.addEventListener('hidden.bs.modal', onHide, { once:true });
-    m.show();
-  }catch(e){ cb && cb(!!confirm('確定要刪除這筆報價單嗎？此動作無法復原。')); }
+  const id = String(meta?.id || '—');
+  QuoteUI.confirm('確定要刪除這筆報價單嗎？此動作無法復原。\n\nID：'+id,'刪除報價單','我要刪除','danger').then(ok=>cb?.(ok));
 }
 </script><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
